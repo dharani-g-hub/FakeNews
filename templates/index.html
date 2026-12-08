@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Fake News Detector</title>
+    <style>
+        body { font-family: Arial; background: #f2f2f2; text-align: center; padding: 40px; }
+        .box { background: white; width: 70%; margin: auto; padding: 30px; border-radius: 15px; box-shadow: 0 0 10px #ccc; }
+        textarea { width: 95%; height: 150px; padding: 10px; font-size: 16px; border-radius: 10px; }
+        button { background: #007bff; color: white; padding: 12px 30px; border: none; border-radius: 10px; font-size: 18px; margin-top: 15px; cursor: pointer; }
+        .real { color: green; font-size: 28px; font-weight: bold; }
+        .fake { color: red; font-size: 28px; font-weight: bold; }
+        .lang-btn { background: #eee; color: black; padding: 8px 15px; font-size: 15px; margin: 5px; border-radius: 20px; cursor: pointer; border: 2px solid #ddd; }
+        .lang-btn.active { background: #007bff; color: white; border-color: #007bff; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>📰 Automated Fake News Detection</h1>
+        <p>Paste any news headline or article below</p>
+        <form method="POST" id="newsForm">
+            <p><b>Choose Language:</b></p>
+            <div>
+                <button type="button" class="lang-btn" data-lang="en" onclick="setLang('en', this)">English</button>
+                <button type="button" class="lang-btn" data-lang="kn" onclick="setLang('kn', this)">ಕನ್ನಡ</button>
+                <button type="button" class="lang-btn" data-lang="hi" onclick="setLang('hi', this)">हिन्दी</button>
+                <button type="button" class="lang-btn" data-lang="te" onclick="setLang('te', this)">తెలుగు</button>
+                <button type="button" class="lang-btn" data-lang="ta" onclick="setLang('ta', this)">தமிழ்</button>
+            </div>
+            <input type="hidden" name="lang" id="langInput" value="{{ lang or 'en' }}">
+            <br>
+            <textarea name="news" placeholder="Paste news here...">{{ news_text }}</textarea><br>
+            <button type="submit">Check News</button>
+        </form>
+        {% if result %}
+            <hr>
+            <p class="{% if 'REAL' in result %}real{% else %}fake{% endif %}">{{ result }}</p>
+            <p>Confidence: {{ confidence }}%</p>
+            {% if translated_text %}
+            <p style="color:grey;">Translated to English: {{ translated_text }}</p>
+            {% endif %}
+        {% endif %}
+    </div>
+    <script>
+        function setLang(lang, btn) {
+            document.getElementById('langInput').value = lang;
+            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+        window.onload = function() {
+            let current = document.getElementById('langInput').value || 'en';
+            document.querySelectorAll('.lang-btn').forEach(b => {
+                if (b.getAttribute('data-lang') === current) b.classList.add('active');
+            });
+        }
+    </script>
+</body>
+</html>
