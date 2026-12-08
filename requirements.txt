@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head><title>Fake News Detector</title></head>
+<body style="font-family:Arial; text-align:center; padding:20px;">
+<h2>📰 Fake News Detector</h2>
+
+<select id="languageSelect">
+  <option value="en">English</option>
+  <option value="kn">Kannada</option>
+  <option value="hi">Hindi</option>
+</select>
+<br><br>
+
+<textarea id="newsInput" rows="5" cols="50" placeholder="Type news here..."></textarea>
+<br><br>
+
+<button onclick="startVoice()" style="background:#FF5722; color:white; padding:10px 20px; border:none; border-radius:10px;">🎤 Speak News</button>
+<button onclick="checkNews()" style="background:green; color:white; padding:10px 20px; border:none; border-radius:10px;">Check News</button>
+<button onclick="clearText()" style="background:grey; color:white; padding:10px 20px; border:none; border-radius:10px;">Clear</button>
+
+<p id="voiceStatus"></p>
+<h3 id="result"></h3>
+
+<script>
+function startVoice(){
+  document.getElementById("voiceStatus").innerText = "Listening... Speak now 🎤";
+  var rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+  var lang = document.getElementById("languageSelect").value;
+  if(lang=="kn") rec.lang="kn-IN";
+  else if(lang=="hi") rec.lang="hi-IN";
+  else rec.lang="en-US";
+  rec.onresult = function(e){
+    document.getElementById("newsInput").value = e.results[0][0].transcript;
+    document.getElementById("voiceStatus").innerText = "Got it! Now click Check News ✅";
+  };
+  rec.start();
+}
+function clearText(){
+  document.getElementById("newsInput").value="";
+  document.getElementById("result").innerText="";
+}
+async function checkNews(){
+  var text = document.getElementById("newsInput").value;
+  var lang = document.getElementById("languageSelect").value;
+  var res = await fetch('/predict', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text:text, language:lang})});
+  var data = await res.json();
+  var emoji = data.result=="FAKE" ? "❌ FAKE" : "✅ REAL";
+  document.getElementById("result").innerText = emoji + " - " + data.confidence + "%";
+}
+</script>
+</body>
+</html>Flask
+gunicorn
