@@ -1,57 +1,108 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Fake News Detector</title>
-    <style>
-        body { font-family: Arial; background: #f2f2f2; text-align: center; padding: 40px; }
-        .box { background: white; width: 70%; margin: auto; padding: 30px; border-radius: 15px; box-shadow: 0 0 10px #ccc; }
-        textarea { width: 95%; height: 150px; padding: 10px; font-size: 16px; border-radius: 10px; }
-        button { background: #007bff; color: white; padding: 12px 30px; border: none; border-radius: 10px; font-size: 18px; margin-top: 15px; cursor: pointer; }
-        .real { color: green; font-size: 28px; font-weight: bold; }
-        .fake { color: red; font-size: 28px; font-weight: bold; }
-        .lang-btn { background: #eee; color: black; padding: 8px 15px; font-size: 15px; margin: 5px; border-radius: 20px; cursor: pointer; border: 2px solid #ddd; }
-        .lang-btn.active { background: #007bff; color: white; border-color: #007bff; }
-    </style>
+<meta charset="utf-8">
+<title>Fake News Detector</title>
 </head>
-<body>
-    <div class="box">
-        <h1>📰 Automated Fake News Detection</h1>
-        <p>Paste any news headline or article below</p>
-        <form method="POST" id="newsForm">
-            <p><b>Choose Language:</b></p>
-            <div>
-                <button type="button" class="lang-btn" data-lang="en" onclick="setLang('en', this)">English</button>
-                <button type="button" class="lang-btn" data-lang="kn" onclick="setLang('kn', this)">ಕನ್ನಡ</button>
-                <button type="button" class="lang-btn" data-lang="hi" onclick="setLang('hi', this)">हिन्दी</button>
-                <button type="button" class="lang-btn" data-lang="te" onclick="setLang('te', this)">తెలుగు</button>
-                <button type="button" class="lang-btn" data-lang="ta" onclick="setLang('ta', this)">தமிழ்</button>
-            </div>
-            <input type="hidden" name="lang" id="langInput" value="{{ lang or 'en' }}">
-            <br>
-            <textarea name="news" placeholder="Paste news here...">{{ news_text }}</textarea><br>
-            <button type="submit">Check News</button>
-        </form>
-        {% if result %}
-            <hr>
-            <p class="{% if 'REAL' in result %}real{% else %}fake{% endif %}">{{ result }}</p>
-            <p>Confidence: {{ confidence }}%</p>
-            {% if translated_text %}
-            <p style="color:grey;">Translated to English: {{ translated_text }}</p>
-            {% endif %}
-        {% endif %}
-    </div>
-    <script>
-        function setLang(lang, btn) {
-            document.getElementById('langInput').value = lang;
-            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-        }
-        window.onload = function() {
-            let current = document.getElementById('langInput').value || 'en';
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                if (b.getAttribute('data-lang') === current) b.classList.add('active');
-            });
-        }
-    </script>
+<body style="text-align:center; font-family:Arial; margin-top:50px;">
+<h1>📰 Fake News Detector</h1>
+<label>Select Language:</label>
+<select id="lang" onchange="changeLang()">
+<option value="en-IN">English</option>
+<option value="hi-IN">Hindi</option>
+<option value="kn-IN">Kannada</option>
+<option value="te-IN">Telugu</option>
+<option value="ta-IN">Tamil</option>
+<option value="mr-IN">Marathi</option>
+</select>
+<br><br>
+<textarea id="news" rows="6" cols="60" placeholder="Paste news here or speak..."></textarea><br><br>
+<button onclick="startVoice()" style="padding:10px 20px; font-size:18px;">🎤 Speak</button>
+<button onclick="checkNews()" style="padding:10px 30px; font-size:18px;">🔍 Check News</button>
+<button onclick="clearAll()" style="padding:10px 20px; font-size:18px;">🧹 Clear</button>
+<br><br>
+<button onclick="copyResult()" style="padding:8px 20px;">📋 Copy Result</button>
+<br><br>
+<h3>OR Check by Link:</h3>
+<input type="text" id="newsLink" placeholder="Paste news link here... https://..." style="width:400px; padding:10px;">
+<br><br>
+<button onclick="checkLink()" style="padding:10px 20px;">🔗 Check Link</button>
+<p id="linkResult" style="font-weight:bold;"></p>
+<h2 id="result"></h2>
+<div id="barBox" style="display:none; width:400px; margin:20px auto; background:#eee; border-radius:20px; overflow:hidden;">
+<div id="bar" style="height:30px; width:0%; background:green; color:white; line-height:30px; font-weight:bold;">0%</div>
+</div>
+<p id="listening"></p>
+<p id="debug" style="color:grey; font-size:12px;"></p>
+<script>
+let currentLang = "en-IN";
+let lastResult = "";
+function changeLang(){ currentLang = document.getElementById("lang").value; }
+function startVoice(){
+let Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(!Speech){ alert("Voice not supported, use Chrome"); return; }
+let rec = new Speech();
+rec.lang = currentLang;
+rec.onstart = function(){ document.getElementById("listening").innerText = "Listening... Speak now"; };
+rec.onresult = function(e){ document.getElementById("news").value = e.results[0][0].transcript; document.getElementById("listening").innerText = "Got it! Now click Check News"; };
+rec.start();
+}
+function clearAll(){
+document.getElementById("news").value = "";
+document.getElementById("result").innerText = "";
+document.getElementById("barBox").style.display = "none";
+document.getElementById("listening").innerText = "";
+document.getElementById("debug").innerText = "";
+}
+function copyResult(){
+if(!lastResult){ alert("Check news first!"); return; }
+navigator.clipboard.writeText(lastResult);
+alert("Copied!");
+}
+async function checkNews(){
+let text = document.getElementById("news").value;
+if(!text){ alert("Paste news first!"); return; }
+document.getElementById("result").innerText = "Checking...";
+try{
+let res = await fetch("/predict", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: text}) });
+let data = await res.json();
+document.getElementById("debug").innerText = "Backend says: " + JSON.stringify(data);
+let result = (data.result || data.prediction || data.label || "FAKE").toString().toUpperCase();
+let conf = data.confidence || data.probability || data.score || 85;
+if(conf <= 1){ conf = Math.round(conf * 100); }
+conf = Math.round(conf);
+let isFake = result.includes("FAKE");
+let emoji = isFake ? "🚨 FAKE" : "✅ REAL NEWS";
+lastResult = emoji + " (" + conf + "% sure) - News: " + text;
+document.getElementById("result").innerText = emoji + " (" + conf + "% sure)";
+let barBox = document.getElementById("barBox");
+let bar = document.getElementById("bar");
+barBox.style.display = "block";
+bar.style.width = conf + "%";
+bar.innerText = conf + "%";
+bar.style.background = isFake ? "red" : "green";
+}catch(e){
+alert("Error: Backend not running! Run python app.py - " + e);
+document.getElementById("result").innerText = "";
+}
+}
+async function checkLink(){
+let link = document.getElementById("newsLink").value;
+if(!link){ alert("Paste a link first!"); return; }
+document.getElementById("linkResult").innerText = "Fetching link...";
+try{
+let proxy = "https://api.allorigins.win/raw?url=" + encodeURIComponent(link);
+let res = await fetch(proxy);
+let html = await res.text();
+let text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").substring(0, 500);
+if(!text){ alert("Could not read this link, copy-paste its headline instead"); return; }
+document.getElementById("news").value = text;
+document.getElementById("news").value = text + " " + link;
+checkNews();
+}catch(e){
+alert("Link blocked by website. Copy its headline and paste in top box.");
+}
+}
+</script>
 </body>
 </html>
